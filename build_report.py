@@ -75,10 +75,20 @@ COMPLEXES = [
 
 # 단지 정보(세대수·사용승인일·용적률·주차대수)와 타입별 공급면적(㎡). 출처는 당근부동산
 # 단지 페이지(realty.daangn.com/complexes/<번호>)의 단지정보·면적정보, 2026-12-07 확인
-# (신트리1단지 10871936, 신트리3단지 10871950, 신정현대5차 10871947).
-# 바뀌지 않는 사실값이라 빌드마다 받지 않는다. 템플릿의 정적 coverage-data(기존 6개 단지,
-# 손으로 만든 값)와 달리, 여기 단지는 평형 배너를 매 빌드의 실제 매물로 계산한다.
+# (목동신시가지11단지 10871799, 12단지 10871796, 13단지 10871778, 디큐브시티 10831834,
+#  목동힐스테이트 10868063, 래미안목동아델리체 10867890, 신트리1단지 10871936,
+#  신트리3단지 10871950, 신정현대5차 10871947).
+# 바뀌지 않는 사실값이라 빌드마다 받지 않는다.
+# "supply"(타입별 공급면적)가 있는 단지는 평형 배너를 매 빌드의 실제 매물로 계산하고,
+# 없는 단지(기존 6개)는 템플릿의 정적 coverage-data(손으로 만든 값)를 그대로 쓴다.
+# 용적률은 당근 표기값(현재 용적률)이다. 디큐브시티 주차 대수에는 상업시설분이 들어 있을 수 있다.
 COMPLEX_INFO = {
+    "목동신시가지11단지": {"households": 1595, "approved": "1988.10.03", "far": 120, "parking": 646},
+    "목동신시가지12단지": {"households": 1860, "approved": "1988.10.06", "far": 119, "parking": 873},
+    "목동신시가지13단지": {"households": 2280, "approved": "1987.07.30", "far": 159, "parking": 1625},
+    "디큐브시티": {"households": 524, "approved": "2011.07.18", "far": 746, "parking": 2447},
+    "목동힐스테이트": {"households": 1081, "approved": "2016.05.19", "far": 252, "parking": 1337},
+    "래미안목동아델리체": {"households": 1497, "approved": "2021.01.28", "far": 257, "parking": 1957},
     "신트리1단지": {"households": 997, "approved": "1999.05.21", "far": 287, "parking": 566,
                   "supply": [68.51, 69.43, 69.64, 82.24, 82.85, 83.28]},
     "신트리3단지": {"households": 537, "approved": "2000.10.11", "far": 263, "parking": 625,
@@ -194,8 +204,8 @@ def main():
     # 나머지 단지는 템플릿의 기존 coverage-data 를 그대로 둔다.
     coverage = json.loads(re.search(
         r'<script id="coverage-data" type="application/json">(.*?)</script>', html, re.DOTALL).group(1))
-    for name in COMPLEX_INFO:
-        if name in data:
+    for name, i in COMPLEX_INFO.items():
+        if name in data and i.get("supply"):
             coverage[name] = coverage_for(name, data[name])
     html = inject_json(html, "coverage-data", coverage)
     html = inject_json(html, "complex-info", {n: info_for_page(n) for n in COMPLEX_INFO if n in data})
