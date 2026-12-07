@@ -70,6 +70,11 @@ COMPLEX_CACHE = {
     "목동힐스테이트": {"region_cd": "1147010100", "neonet_complex_cd": "A1006461", "tencomz_aptno": "108438", "asil_code": "20336186"},
     "래미안목동아델리체": {"region_cd": "1147010100", "neonet_complex_cd": "A0037207", "tencomz_aptno": "121979", "asil_code": "1500060913"},
     "디큐브시티": {"region_cd": "1153010100", "neonet_complex_cd": "A0033011", "asil_code": "20141047"},
+    # 신트리 1~3단지 (양천구 신정동, 목동신시가지 10·11단지 인근). 2단지는 NEONET·텐컴즈에
+    # 등록이 없어 asil만 있고, 매물이 올라오면 그때부터 잡힌다(2026-12-07 기준 0건).
+    "신트리1단지": {"region_cd": "1147010100", "neonet_complex_cd": "A0001515", "tencomz_aptno": "672", "asil_code": "3294"},
+    "신트리2단지": {"region_cd": "1147010100", "asil_code": "20033357"},
+    "신트리3단지": {"region_cd": "1147010100", "neonet_complex_cd": "A0011048", "tencomz_aptno": "3443", "asil_code": "3295"},
 }
 
 # 법정동코드 cache for region-only mode (no named complex), so a known area

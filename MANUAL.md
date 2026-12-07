@@ -151,7 +151,7 @@ python3 officetel_price.py --bjd 1153010100 --building-name 팰러티움  # 건�
 **https://dufresne1226-mkjil.github.io/mkjil_maemul/**
 
 GitHub Actions가 매일 00:00 UTC(=한국시간 09:00)에 `build_report.py`를 실행해서
-6개 단지 최신 매물을 다시 긁고, `docs/index.html`을 갱신 → 커밋 → Pages 자동
+9개 단지 최신 매물을 다시 긁고, `docs/index.html`을 갱신 → 커밋 → Pages 자동
 배포한다. 사람이 아무것도 안 해도 됨 — 이 링크만 새로고침하면 항상 최신.
 
 - 워크플로우: `.github/workflows/daily-refresh.yml`
@@ -194,8 +194,10 @@ python3 pipeline.py "<단지명>" --json /tmp/data_<이름>.json
 
 # 4. Artifact 툴로 같은 url 파라미터 넣어서 재발행
 ```
-현재 포함된 6개 단지: 목동신시가지11/12/13단지, 디큐브시티, 목동힐스테이트,
-래미안목동아델리체.
+현재 포함된 9개 단지: 목동신시가지11/12/13단지, 디큐브시티, 목동힐스테이트,
+래미안목동아델리체, 신트리1/2/3단지(2026-12-07 추가, 양천구 신정동).
+신트리2단지는 asil에만 코드가 있어 매물이 올라오기 전엔 0건이고, 써브 aptNo는
+신트리1단지(672)만 단지명으로 확인해 등록했다(3단지는 미확인이라 생략).
 
 ### ⚠️ 매일 자동 갱신(클라우드 스케줄) 시도했으나 실패 — 재시도하지 말 것
 
