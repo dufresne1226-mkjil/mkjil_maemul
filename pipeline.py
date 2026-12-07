@@ -70,11 +70,11 @@ COMPLEX_CACHE = {
     "목동힐스테이트": {"region_cd": "1147010100", "neonet_complex_cd": "A1006461", "tencomz_aptno": "108438", "asil_code": "20336186"},
     "래미안목동아델리체": {"region_cd": "1147010100", "neonet_complex_cd": "A0037207", "tencomz_aptno": "121979", "asil_code": "1500060913"},
     "디큐브시티": {"region_cd": "1153010100", "neonet_complex_cd": "A0033011", "asil_code": "20141047"},
-    # 신트리 1~3단지 (양천구 신정동, 목동신시가지 10·11단지 인근). 2단지는 NEONET·텐컴즈에
-    # 등록이 없어 asil만 있고, 매물이 올라오면 그때부터 잡힌다(2026-12-07 기준 0건).
+    # 신트리 1·3단지, 신정현대5차 (양천구 신정동). 신트리2단지는 SH 공공임대(698세대)라
+    # 매매·전세 매물이 없어 뺐다(2026-12-07, 사용자 확인).
     "신트리1단지": {"region_cd": "1147010100", "neonet_complex_cd": "A0001515", "tencomz_aptno": "672", "asil_code": "3294"},
-    "신트리2단지": {"region_cd": "1147010100", "asil_code": "20033357"},
     "신트리3단지": {"region_cd": "1147010100", "neonet_complex_cd": "A0011048", "tencomz_aptno": "3443", "asil_code": "3295"},
+    "신정현대5차": {"region_cd": "1147010100", "neonet_complex_cd": "A0001516", "tencomz_aptno": "441", "asil_code": "3293"},
 }
 
 # 법정동코드 cache for region-only mode (no named complex), so a known area
@@ -136,12 +136,50 @@ def curl_get_bytes(url):
 # NEONET (m.neonet.co.kr) - EUC-KR encoded, unauthenticated on mobile subdomain
 # ---------------------------------------------------------------------------
 
+# NEONET 은 연속 요청이 많으면 HTTP 200 으로 UTF-8 안내 페이지("요청 제한 / 요청이 너무
+# 많습니다. 잠시 후 다시 시도해 주세요.")를 돌려준다. 예전 코드는 이걸 "매물 0건"으로
+# 읽어, 목동 11·12단지를 받은 직후부터 디큐브·힐스테이트·아델리체·신트리 등의 NEONET
+# 행이 빌드마다 조용히 사라졌다(2026-12-07 신트리1단지 101동 9.3억 누락으로 발견).
+_NEONET_LIMIT_MARK = "요청이 너무 많습니다".encode("utf-8")
+# 2026-12-07 실측: 요청 간격 0.2초(예전)와 0.6초 모두 30여 건 만에 제한에 걸렸고, 제한은 3~10분
+# 이상 이어졌다(제한 중에 30~120초 간격으로 재시도해도 풀리지 않는 경우가 있었다).
+# 그래서 모든 NEONET 요청 사이에 최소 간격을 두고, 제한되면 길게 쉰다.
+NEONET_MIN_GAP = 3.0                    # 초. 모든 NEONET 요청 사이 최소 간격(프로세스 전체)
+NEONET_RETRY_WAITS = (120, 240, 480)    # 초. 제한 응답이 오면 이만큼씩 쉬고 같은 요청을 다시 보낸다
+_neonet_state = {"last": 0.0, "dead": False}
+
+
+class NeonetThrottled(RuntimeError):
+    """재시도 끝에도 NEONET 이 요청 제한을 풀지 않았다."""
+
+
+def _neonet_get(url):
+    """NEONET 페이지를 받는다. 요청 제한 안내가 오면 길게 쉰 뒤 다시 시도하고, 끝내 막히면
+    NeonetThrottled 를 올려 '0건'으로 오인하지 않게 한다. 한 번 포기하면 이 프로세스에서는
+    NEONET 을 더 부르지 않아(단지마다 14분씩 기다리지 않도록) 나머지 소스만으로 진행한다."""
+    if _neonet_state["dead"]:
+        raise NeonetThrottled("이 실행에서는 NEONET 을 포기함")
+    for wait in (*NEONET_RETRY_WAITS, None):
+        gap = NEONET_MIN_GAP - (time.monotonic() - _neonet_state["last"])
+        if gap > 0:
+            time.sleep(gap)
+        body = curl_get_bytes(url)
+        _neonet_state["last"] = time.monotonic()
+        if _NEONET_LIMIT_MARK not in body:
+            return body
+        if wait is None:
+            _neonet_state["dead"] = True
+            raise NeonetThrottled(url)
+        print(f"  [neonet] 요청 제한 응답 - {wait}초 쉬고 재시도", file=sys.stderr, flush=True)
+        time.sleep(wait)
+
+
 def neonet_resolve(complex_name):
     """Returns (region_cd, complex_cd) by querying NEONET's live search-as-you-type
     endpoint. Search text must be sent EUC-KR encoded (site is EUC-KR)."""
     q = urllib.parse.quote(complex_name.encode("euc-kr"))
     url = f"https://m.neonet.co.kr/novo-mobile/view/main/inc_SearchComplex.neo?search_text={q}"
-    body = curl_get_bytes(url).decode("euc-kr", errors="ignore")
+    body = _neonet_get(url).decode("euc-kr", errors="ignore")
     m = re.search(r"region_cd=(\d+)&complex_cd=([A-Za-z0-9]+)", body)
     if not m:
         return None, None
@@ -164,7 +202,12 @@ def neonet_fetch(region_cd, complex_cd, max_pages=30):
                 "https://m.neonet.co.kr/novo-mobile/view/offerings/OfferingsList.neo"
                 f"?offerings_gbn=AT&offer_gbn={offer_gbn}&region_cd={region_cd}&complex_cd={complex_cd}&page={page}"
             )
-            html = curl_get_bytes(url).decode("euc-kr", errors="ignore")
+            try:
+                html = _neonet_get(url).decode("euc-kr", errors="ignore")
+            except NeonetThrottled:
+                print(f"  [neonet] 경고: 요청 제한이 풀리지 않아 {complex_cd} 수집을 중단합니다 "
+                      f"(offer_gbn={offer_gbn} page={page}, 지금까지 {len(rows)}건)", file=sys.stderr, flush=True)
+                return rows
             blocks = html.split('class="offer_contents"')[1:]
             if not blocks:
                 break
@@ -197,7 +240,6 @@ def neonet_fetch(region_cd, complex_cd, max_pages=30):
                     "note": note.group(1).strip() if note else "",
                     "date": date.group(1).rstrip(".") if date else "",
                 })
-            time.sleep(0.2)
     return rows
 
 
